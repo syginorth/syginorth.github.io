@@ -315,3 +315,14 @@ footer{background:var(--canvas-dark);color:var(--on-dark-mute);padding:80px 0 48
 @media not ((hover:hover) and (pointer:fine)){.scroll-hint{display:none}}
 .mock-hint{text-align:center;margin-top:16px;font-size:14px;color:var(--on-dark-mute)}
 @media not ((hover:hover) and (pointer:fine)){.mock-hint{display:none}}
+/* included in price grid (light) */
+.incs{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.inc{background:#fff;border:1px solid var(--hairline-light);border-radius:var(--r-lg);padding:28px;display:flex;flex-direction:column;gap:10px}
+.inc-ico{width:44px;height:44px;border-radius:var(--r-md);background:var(--ink);color:#fff;display:grid;place-items:center;margin-bottom:8px}
+.inc-ico svg{width:22px;height:22px}
+.inc h3{font-size:20px;line-height:1.3;color:var(--ink)}
+.inc p{color:var(--mute);font-size:15px;line-height:1.5}
+.plan .meta{display:flex;align-items:center;gap:8px;font-size:14px;letter-spacing:0;font-weight:600}
+.plan .meta svg{width:18px;height:18px}
+@media (max-width:1023px){.incs{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.incs{grid-template-columns:1fr}.inc{padding:22px}}
