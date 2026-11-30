@@ -2,16 +2,12 @@
 
 Strona studia: realizacje, cennik, kontakt. Jeden plik `index.html`, bez budowania. Hostowana na GitHub Pages.
 
-## Do uzupełnienia przed pokazaniem klientom
+## Do uzupełnienia
 
-W `index.html` szukaj `UZUPEŁNIJ`:
-1. numer telefonu (`tel:` i tekst `{{TELEFON}}`)
-2. e-mail (`mailto:`, tekst `{{EMAIL}}` i `CONTACT_EMAIL` w skrypcie)
-3. dane w `polityka-prywatnosci.html` (pola `{{...}}`)
+Jeśli chcesz, dopisz adres administratora danych w `polityka-prywatnosci.html`.
 
 ## Jak dodać nową realizację
 
-1. Zrzut ekranu 1200×750 do `assets/prace/nazwa.webp`
-2. Nowy wpis w tablicy `WORKS` w `index.html`
+Dodaj wpis w tablicy `WORKS` w `index.html` (karta pokaże stronę na żywo). Pierwsze 5 wpisów to wyróżnione, a lista `HERO` decyduje, co jest w makiecie na górze.
 
 Wygląd: `DESIGN.md` (na bazie `DESIGN_REVOLUT.md` z awesome-design-md, Revolut).
