@@ -8,6 +8,7 @@ struct Sim {
   grabQuat: vec4f,
   impulse: vec4f,     // xyz centre, w radius
   impulseVel: vec4f,  // xyz velocity kick, w vertical shift
+  impulseSpin: vec4f, // xyz angular velocity kick
 };
 @group(0) @binding(0) var<uniform> P: Sim;
 @group(0) @binding(1) var<storage, read_write> pos: array<vec4f>;
@@ -37,7 +38,7 @@ fn predict(@builtin(global_invocation_id) id: vec3u) {
   var x = pos[i].xyz;
   var v = (x - prev[i].xyz) / P.dt * P.damping;
   let d = length(x - P.impulse.xyz);
-  v += P.impulseVel.xyz * max(0.0, 1.0 - d / max(P.impulse.w, 1e-4));
+  v += (P.impulseVel.xyz + cross(P.impulseSpin.xyz, x - P.impulse.xyz)) * max(0.0, 1.0 - d / max(P.impulse.w, 1e-4));
   v.y -= P.gravity * P.dt;
   let sp = length(v);
   if (sp > 12.0) { v *= 12.0 / sp; }
@@ -290,13 +291,27 @@ fn transmitTint() -> vec3f { return exp(-F.absorb.rgb * F.absorb.w * 0.22); }
     col = F.core.rgb * (0.3 + 1.1 * wrap * mix(0.35, 1.0, s));
     col += vec3f(1.0) * ggx(N, V, L, 0.3) * s * 0.25;
   } else if (i.mat < 2.5) {
-    // eyes: glossy dark beads
+    // iris: glossy green-gold glass
     let fr = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-    col = vec3f(0.018, 0.014, 0.012) + env(reflect(-V, N)) * mix(0.08, 1.0, fr) + ggx(N, V, L, 0.12) * s * 2.0;
-  } else {
-    // nose
+    let wrap = max((dot(N, L) + 0.4) / 1.4, 0.0);
+    let iris = mix(vec3f(0.18, 0.42, 0.04), vec3f(0.85, 0.78, 0.12), smoothstep(-0.3, 0.6, dot(N, L)));
+    col = iris * (0.25 + 0.9 * wrap) + env(reflect(-V, N)) * mix(0.05, 1.0, fr) + ggx(N, V, L, 0.1) * s * 2.5;
+  } else if (i.mat < 3.5) {
+    // pink bits: nose, inner ears
     let wrap = max((dot(N, L) + 0.5) / 1.5, 0.0);
-    col = vec3f(0.95, 0.4, 0.5) * (0.3 + 0.9 * wrap) + ggx(N, V, L, 0.25) * s * 0.5;
+    col = vec3f(1.0, 0.42, 0.55) * (0.35 + 0.85 * wrap) + ggx(N, V, L, 0.25) * s * 0.6;
+  } else if (i.mat < 4.5) {
+    // pupil: slit, very dark and glossy
+    let fr = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    col = vec3f(0.008) + env(reflect(-V, N)) * mix(0.04, 0.8, fr) + ggx(N, V, L, 0.08) * s * 3.0;
+  } else if (i.mat < 5.5) {
+    // whiskers
+    let wrap = max((dot(N, L) + 0.7) / 1.7, 0.0);
+    col = vec3f(0.98, 0.96, 0.92) * (0.55 + 0.6 * wrap * mix(0.5, 1.0, s));
+  } else {
+    // air bubbles: bright rims, clear-ish centre tinted by the core
+    let fr = pow(1.0 - max(dot(N, V), 0.0), 1.5);
+    col = mix(vec3f(1.05, 1.03, 1.0), vec3f(2.2), fr) + ggx(N, V, L, 0.15) * s * 0.8;
   }
   return vec4f(col, 1.0);
 }
@@ -378,6 +393,7 @@ fn srgb(c: vec3f) -> vec3f {
 }
 @fragment fn fs(i: FsOut) -> @location(0) vec4f {
   var c = textureSampleLevel(hdr, smp, i.uv, 0.0).rgb * U.x;
+  c = min(c, vec3f(24.0));
   c = clamp(neutral(c), vec3f(0.0), vec3f(1.0));
   let v = i.uv - 0.5;
   c *= 1.0 - 0.22 * dot(v, v) * 1.6;
@@ -420,8 +436,8 @@ export async function createWebGPU(canvas, geo, backdrop) {
   inc.set(geo.incOffsets); inc.set(geo.incList, geo.incOffsets.length);
   const incBuf = buf(inc, S);
   const grabBuf = device.createBuffer({ size: nP * 16, usage: S | CD });
-  const simU = device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | CD });
-  const simU0 = device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | CD });
+  const simU = device.createBuffer({ size: 112, usage: GPUBufferUsage.UNIFORM | CD });
+  const simU0 = device.createBuffer({ size: 112, usage: GPUBufferUsage.UNIFORM | CD });
 
   // render vertex data (written by compute every frame)
   const vp = new Float32Array(nV * 4);
@@ -562,15 +578,16 @@ export async function createWebGPU(canvas, geo, backdrop) {
   let lost = false;
   device.lost.then((info) => { lost = true; console.warn('WebGPU device lost', info.reason, info.message); });
 
-  const simData = new Float32Array(24);
+  const simData = new Float32Array(28);
   const writeSim = (u, p, first) => {
     const dt = p.dt / p.substeps;
     simData.set([dt, p.gravity, p.stiffness, p.volCompliance / (dt * dt), p.damping, p.friction, p.grab.active ? 1 : 0, p.grab.stiffness]);
     simData.set([...p.grab.center, 0], 8);
     simData.set(p.grab.quat, 12);
-    const im = first && p.impulse ? p.impulse : [0, -100, 0, 0, 0, 0, 0];
+    const im = first && p.impulse ? p.impulse : [0, -100, 0, 0, 0, 0, 0, 0, 0, 0];
     simData.set([im[0], im[1], im[2], im[3]], 16);
     simData.set([im[4], im[5], im[6], first ? p.shift || 0 : 0], 20);
+    simData.set([im[7] || 0, im[8] || 0, im[9] || 0, 0], 24);
     device.queue.writeBuffer(u, 0, simData);
   };
 

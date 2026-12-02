@@ -39,18 +39,22 @@ const TAIL = [
 // The cat, lying on its belly (a "loaf" with its head up), facing +x.
 export function catSDF(x, y, z) {
   const az = Math.abs(z);
-  // body
-  let d = sdEllipsoid(x, y, z, -0.04, 0.3, 0, 0.56, 0.29, 0.33);
-  d = smin(d, sdSphere(x, y, z, -0.33, 0.31, 0, 0.31), 0.16); // haunches
-  d = smin(d, sdEllipsoid(x, y, z, 0.3, 0.33, 0, 0.26, 0.27, 0.28), 0.12); // chest
+  // body: a loaf with hips
+  let d = sdEllipsoid(x, y, z, -0.04, 0.29, 0, 0.55, 0.275, 0.3);
+  d = smin(d, sdSphere(x, y, z, -0.36, 0.3, 0, 0.26), 0.14); // rump
+  d = smin(d, sdEllipsoid(x, y, az, -0.3, 0.24, 0.17, 0.25, 0.22, 0.17), 0.12); // hips / haunches
+  d = smin(d, sdEllipsoid(x, y, z, 0.3, 0.33, 0, 0.26, 0.27, 0.27), 0.12); // chest
   // head
   let head = sdEllipsoid(x, y, z, 0.64, 0.64, 0, 0.235, 0.215, 0.255);
-  head = smin(head, sdEllipsoid(x, y, z, 0.73, 0.56, 0, 0.15, 0.115, 0.21), 0.08); // cheeks
-  head = smin(head, sdSphere(x, y, z, 0.84, 0.585, 0, 0.07), 0.05); // muzzle
+  head = smin(head, sdEllipsoid(x, y, z, 0.72, 0.565, 0, 0.15, 0.115, 0.215), 0.08); // cheeks
+  head = smin(head, sdSphere(x, y, az, 0.83, 0.572, 0.045, 0.058), 0.04); // whisker pads
+  head = smin(head, sdSphere(x, y, z, 0.8, 0.51, 0, 0.045), 0.05); // chin
   head = smin(head, sdCone(x, y, az, 0.59, 0.78, 0.125, 0.62, 0.955, 0.18, 0.092, 0.024), 0.045); // ears
   d = smin(d, head, 0.1);
-  // front paws, tucked forward
-  d = smin(d, sdCone(x, y, az, 0.4, 0.085, 0.15, 0.76, 0.072, 0.155, 0.08, 0.074), 0.07);
+  // front legs, tucked forward
+  d = smin(d, sdCone(x, y, az, 0.38, 0.09, 0.15, 0.76, 0.072, 0.155, 0.078, 0.074), 0.07);
+  // hind legs, folded along the belly
+  d = smin(d, sdCone(x, y, az, -0.4, 0.08, 0.255, -0.05, 0.064, 0.29, 0.072, 0.066), 0.06);
   // tail
   let t = 1e9;
   for (let i = 0; i < TAIL.length - 1; i++) {
@@ -170,6 +174,32 @@ function uvSphere(cx, cy, cz, rx, ry, rz, seg = 18, rings = 12) {
   return { position: new Float32Array(pos), index: new Uint32Array(idx) };
 }
 
+// thin tapered tube along a gentle curve (whiskers)
+function tube(a, b, bend, r0, r1, seg = 8, sides = 6) {
+  const pos = [], idx = [];
+  const dir = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const L = Math.hypot(...dir);
+  const f = dir.map((v) => v / L);
+  let u = Math.abs(f[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const nv = (p) => { const l = Math.hypot(...p); return p.map((v) => v / l); };
+  const s1 = nv(cr(f, u)), s2 = cr(s1, f);
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, r = r0 + (r1 - r0) * t, sag = bend * t * t;
+    const c = [a[0] + dir[0] * t, a[1] + dir[1] * t - sag, a[2] + dir[2] * t];
+    for (let k = 0; k < sides; k++) {
+      const an = (k / sides) * Math.PI * 2, ca = Math.cos(an) * r, sa = Math.sin(an) * r;
+      pos.push(c[0] + s1[0] * ca + s2[0] * sa, c[1] + s1[1] * ca + s2[1] * sa, c[2] + s1[2] * ca + s2[2] * sa);
+    }
+  }
+  for (let i = 0; i < seg; i++)
+    for (let k = 0; k < sides; k++) {
+      const a0 = i * sides + k, a1 = i * sides + ((k + 1) % sides), b0 = a0 + sides, b1 = a1 + sides;
+      idx.push(a0, b0, a1, a1, b0, b1, a0, a1, b0, a1, b1, b0); // double-sided
+    }
+  return { position: new Float32Array(pos), index: new Uint32Array(idx) };
+}
+
 function surfaceAlong(sdf, ox, oy, oz, dx, dy, dz) {
   let t = 0;
   for (let i = 0; i < 400; i++) {
@@ -257,27 +287,27 @@ export function buildLattice(sdf, bmin, bmax, h) {
   return { P, T, nx, ny, nz, h, bmin, cellTets };
 }
 
+function baryIn(P, T, t, x, y, z, res) {
+  const a = T[t * 4] * 3, b = T[t * 4 + 1] * 3, c = T[t * 4 + 2] * 3, d = T[t * 4 + 3] * 3;
+  const m00 = P[b] - P[a], m10 = P[b + 1] - P[a + 1], m20 = P[b + 2] - P[a + 2];
+  const m01 = P[c] - P[a], m11 = P[c + 1] - P[a + 1], m21 = P[c + 2] - P[a + 2];
+  const m02 = P[d] - P[a], m12 = P[d + 1] - P[a + 1], m22 = P[d + 2] - P[a + 2];
+  const rx = x - P[a], ry = y - P[a + 1], rz = z - P[a + 2];
+  const det = m00 * (m11 * m22 - m12 * m21) - m01 * (m10 * m22 - m12 * m20) + m02 * (m10 * m21 - m11 * m20);
+  const l1 = (rx * (m11 * m22 - m12 * m21) - m01 * (ry * m22 - m12 * rz) + m02 * (ry * m21 - m11 * rz)) / det;
+  const l2 = (m00 * (ry * m22 - m12 * rz) - rx * (m10 * m22 - m12 * m20) + m02 * (m10 * rz - ry * m20)) / det;
+  const l3 = (m00 * (m11 * rz - ry * m21) - m01 * (m10 * rz - ry * m20) + rx * (m10 * m21 - m11 * m20)) / det;
+  res[0] = 1 - l1 - l2 - l3; res[1] = l1; res[2] = l2; res[3] = l3;
+  return Math.min(res[0], l1, l2, l3);
+}
+
 // Barycentric embedding of render vertices into the lattice tets.
 function embed(lat, position) {
   const { P, T, nx, ny, nz, h, bmin, cellTets } = lat;
   const nV = position.length / 3;
   const out = new Float32Array(nV * 4);
   const outU = new Uint32Array(out.buffer);
-  const M = new Float64Array(9);
-  const bary = (t, x, y, z, res) => {
-    const a = T[t * 4] * 3, b = T[t * 4 + 1] * 3, c = T[t * 4 + 2] * 3, d = T[t * 4 + 3] * 3;
-    // solve [b-a, c-a, d-a] * l = p - a
-    const m00 = P[b] - P[a], m10 = P[b + 1] - P[a + 1], m20 = P[b + 2] - P[a + 2];
-    const m01 = P[c] - P[a], m11 = P[c + 1] - P[a + 1], m21 = P[c + 2] - P[a + 2];
-    const m02 = P[d] - P[a], m12 = P[d + 1] - P[a + 1], m22 = P[d + 2] - P[a + 2];
-    const rx = x - P[a], ry = y - P[a + 1], rz = z - P[a + 2];
-    const det = m00 * (m11 * m22 - m12 * m21) - m01 * (m10 * m22 - m12 * m20) + m02 * (m10 * m21 - m11 * m20);
-    const l1 = (rx * (m11 * m22 - m12 * m21) - m01 * (ry * m22 - m12 * rz) + m02 * (ry * m21 - m11 * rz)) / det;
-    const l2 = (m00 * (ry * m22 - m12 * rz) - rx * (m10 * m22 - m12 * m20) + m02 * (m10 * rz - ry * m20)) / det;
-    const l3 = (m00 * (m11 * rz - ry * m21) - m01 * (m10 * rz - ry * m20) + rx * (m10 * m21 - m11 * m20)) / det;
-    res[0] = 1 - l1 - l2 - l3; res[1] = l1; res[2] = l2; res[3] = l3;
-    return Math.min(res[0], l1, l2, l3);
-  };
+  const bary = (t, x, y, z, res) => baryIn(P, T, t, x, y, z, res);
   const r = [0, 0, 0, 0];
   let worst = 0;
   for (let v = 0; v < nV; v++) {
@@ -308,21 +338,46 @@ function embed(lat, position) {
 // ---------- Build everything ----------
 export function buildCat({ meshStep = 0.015, latticeH = 0.075, aoClusters = 40 } = {}) {
   const t0 = performance.now();
-  const bmin = [-1.05, -0.05, -0.45], bmax = [1.0, 1.1, 0.72];
+  const bmin = [-1.05, -0.05, -0.45], bmax = [1.02, 1.1, 0.72];
   const shell = surfaceNets(catSDF, bmin, bmax, meshStep);
-  const coreSDF = (x, y, z) => catSDF(x, y, z) + 0.13;
+  // inner core lives in the body only, so the face stays clear jelly
+  const coreSDF = (x, y, z) => -smin(-(catSDF(x, y, z) + 0.13), -(x - 0.36), 0.14);
   const core = surfaceNets(coreSDF, bmin, bmax, meshStep);
 
-  // eyes + nose: beads sitting just under the jelly skin
+  // Little things living inside the jelly. Materials: 2 iris, 3 pink (nose, inner ears), 4 pupil, 5 whisker, 6 bubble.
   const beads = [];
+  const whiskers = [];
   for (const s of [-1, 1]) {
-    const p = surfaceAlong(catSDF, 0.62, 0.685, 0.105 * s, 1, 0, 0.28 * s);
-    beads.push({ m: uvSphere(p[0] - 0.042, p[1], p[2] - 0.012 * s, 0.036, 0.042, 0.036), mat: 2 });
+    const p = surfaceAlong(catSDF, 0.62, 0.69, 0.1 * s, 1, 0, 0.3 * s);
+    const n = [1, 0, 0.3 * s].map((v) => v / Math.hypot(1, 0.3));
+    const c = [p[0] - n[0] * 0.04, p[1], p[2] - n[2] * 0.04];
+    beads.push({ m: uvSphere(c[0], c[1], c[2], 0.03, 0.046, 0.04), mat: 2 });
+    beads.push({ m: uvSphere(c[0] + n[0] * 0.024, c[1], c[2] + n[2] * 0.024, 0.012, 0.036, 0.013), mat: 4 });
+    // inner ears
+    beads.push({ m: uvSphere(0.622, 0.835, 0.148 * s, 0.014, 0.055, 0.036), mat: 3 });
+    // whiskers: three per side, rooted in the whisker pad, poking out of the jelly
+    for (const [dy, bend, sp] of [[0.03, 0.01, 0.0], [0.0, 0.02, 0.06], [-0.03, 0.035, 0.12]]) {
+      const root = [0.84, 0.565 + dy * 0.5, 0.07 * s];
+      const tip = [root[0] + 0.12 - sp * 0.4, root[1] + dy * 1.2 - sp * 0.15, root[2] + (0.24 - sp * 0.1) * s];
+      whiskers.push({ m: tube(root, tip, bend, 0.0045, 0.0015), mat: 5, root });
+    }
   }
   {
-    const p = surfaceAlong(catSDF, 0.8, 0.6, 0, 1, 0.1, 0);
-    beads.push({ m: uvSphere(p[0] - 0.026, p[1], p[2], 0.02, 0.016, 0.026), mat: 3 });
+    const p = surfaceAlong(catSDF, 0.8, 0.6, 0, 1, 0.12, 0);
+    beads.push({ m: uvSphere(p[0] - 0.024, p[1], p[2], 0.022, 0.017, 0.03), mat: 3 });
   }
+  // air bubbles trapped in the outer jelly
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let n = 0, tries = 0; n < 11 && tries < 5000; tries++) {
+    const x = -0.7 + rnd() * 1.5, y = 0.05 + rnd() * 0.85, z = -0.35 + rnd() * 0.7;
+    const d = catSDF(x, y, z);
+    if (d > -0.04 || d < -0.1) continue;
+    const r = 0.006 + rnd() * 0.011;
+    beads.push({ m: uvSphere(x, y, z, r, r, r, 10, 7), mat: 6 });
+    n++;
+  }
+  beads.push(...whiskers);
 
   // Merge: shell first, then core + beads. Material id per vertex: 0 shell, 1 core, 2 eye, 3 nose.
   const parts = [{ m: shell, mat: 0 }, { m: core, mat: 1 }, ...beads];
@@ -343,6 +398,24 @@ export function buildCat({ meshStep = 0.015, latticeH = 0.075, aoClusters = 40 }
 
   const lat = buildLattice(catSDF, [bmin[0], bmin[1], bmin[2]], bmax, latticeH);
   const { skin, worst } = embed(lat, position);
+  // Whiskers stick out past the lattice: ride rigidly on the tet holding their root instead of extrapolating per vertex.
+  {
+    const su = new Uint32Array(skin.buffer);
+    let off = 0;
+    const r = [0, 0, 0, 0];
+    for (const p of parts) {
+      const n = p.m.position.length / 3;
+      if (p.root) {
+        const tmp = embed(lat, new Float32Array(p.root)).skin;
+        const t = new Uint32Array(tmp.buffer)[3];
+        for (let v = off; v < off + n; v++) {
+          baryIn(lat.P, lat.T, t, position[v * 3], position[v * 3 + 1], position[v * 3 + 2], r);
+          skin[v * 4] = r[0]; skin[v * 4 + 1] = r[1]; skin[v * 4 + 2] = r[2]; su[v * 4 + 3] = t;
+        }
+      }
+      off += n;
+    }
+  }
 
   // Drop everything so the cat rests on y = 0.
   let minY = 1e9;
