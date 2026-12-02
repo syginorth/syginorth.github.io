@@ -1,11 +1,11 @@
 const CONTACT_EMAIL = "hardek.blanka@gmail.com";
 
 const WORKS = [
-  {name:"Słój", kind:"Stolarz, meble na wymiar", city:"Nowy Sącz", cat:"uslugi", id:"strona-3", url:"https://syginorth.github.io/strona-3/",
+  {name:"Słój", kind:"Stolarz, meble na wymiar", city:"Nowy Sącz", cat:"uslugi", id:"sloj", url:"https://syginorth.github.io/sloj/",
    desc:"Kuchnie, szafy i schody z litego drewna. Klient sam sprawdza orientacyjną cenę i umawia darmowy pomiar."},
-  {name:"Forhend", kind:"Klub i akademia tenisowa", city:"Wrocław", cat:"zdrowie", id:"strona-2", url:"https://syginorth.github.io/strona-2/",
+  {name:"Forhend", kind:"Klub i akademia tenisowa", city:"Wrocław", cat:"zdrowie", id:"forhend", url:"https://syginorth.github.io/forhend/",
    desc:"Treningi dla dzieci i dorosłych, grupa wyczynowa i rezerwacja kortu bez dzwonienia."},
-  {name:"Grań", kind:"Odzież górska", city:"Nowy Targ", cat:"sklep", id:"strona-4", url:"https://syginorth.github.io/strona-4/",
+  {name:"Grań", kind:"Odzież górska", city:"Nowy Targ", cat:"sklep", id:"gran", url:"https://syginorth.github.io/gran/",
    desc:"Sklep małej szwalni, która szyje ubrania do biegania po górach. Duże zdjęcia i prosta droga do zakupu."},
   {name:"NOCTIS", kind:"Studio detailingu", city:"Kraków", cat:"uslugi", id:"detailing", url:"https://syginorth.github.io/detailing/",
    desc:"Elegancka czarno złota strona. Suwak pokazuje auto przed i po, są ceny usług i rezerwacja terminu."},
@@ -29,7 +29,7 @@ function load(box,url){box.classList.remove('ready');const f=box.querySelector('
 
 if(document.getElementById('dev-screen')){
 // hero mockup switcher (no auto-rotate: each switch loads the real site)
-const HERO=["strona-3","strona-2","strona-4","detailing","soda"];
+const HERO=["sloj","forhend","gran","detailing","soda"];
 const heroWorks=HERO.map(id=>WORKS.find(w=>w.id===id));
 const dev=document.getElementById('dev-screen'), ph=document.getElementById('phone-screen'), sw=document.getElementById('switcher'), urlEl=document.getElementById('dev-url');
 heroWorks.forEach(w=>sw.insertAdjacentHTML('beforeend',`<button type="button" aria-pressed="false">${w.name}</button>`));
