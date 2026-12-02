@@ -1,5 +1,5 @@
 /* ==========================================================
-   Tokens: DESIGN.md (Revolut analysis)
+   Blanhar Studio: tokeny i komponenty
    Aeonik Pro -> Inter Tight 500 (substitute), body Inter.
    ========================================================== */
 :root{
@@ -226,7 +226,7 @@ footer{background:var(--canvas-dark);color:var(--on-dark-mute);padding:80px 0 48
 .rv{opacity:0;transform:translateY(32px);transition:opacity .7s var(--ease),transform .7s var(--ease)}
 .rv.in{opacity:1;transform:none}
 
-/* responsive (DESIGN.md ladder: 136 -> 80 -> 64 -> 48) */
+/* responsive (136 -> 80 -> 64 -> 48) */
 @media (max-width:1279px){.display-xxl{font-size:104px}.features{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:1023px){
   .display-xxl{font-size:80px}.display-xl,.reveal-line{font-size:64px}
