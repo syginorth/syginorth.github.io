@@ -152,3 +152,50 @@ function tick(){
   if(pts.length>1||sparks.length)requestAnimationFrame(tick);else{running=false;cx.clearRect(0,0,W,H)}
 }
 })();
+
+// ---------- micro-interactions ----------
+(function(){
+const fine=matchMedia('(hover:hover) and (pointer:fine)').matches;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// reading progress bar
+const bar=document.createElement('div');bar.className='progress';bar.setAttribute('aria-hidden','true');document.body.appendChild(bar);
+let pt=false;function prog(){const h=document.documentElement.scrollHeight-innerHeight;bar.style.transform=`scaleX(${h>0?Math.min(1,scrollY/h):0})`;pt=false}
+addEventListener('scroll',()=>{if(!pt){pt=true;requestAnimationFrame(prog)}},{passive:true});addEventListener('resize',prog);prog();
+
+// counters: prices count up when they appear
+const nums=[...document.querySelectorAll('.amount strong, .teaser .price')];
+function setNum(el,v){const t=[...el.childNodes].find(n=>n.nodeType===3&&/\d/.test(n.textContent));if(t)t.textContent=t.textContent.replace(/\d+/,v)}
+nums.forEach(el=>{const t=[...el.childNodes].find(n=>n.nodeType===3&&/\d/.test(n.textContent));if(t)el.dataset.to=t.textContent.match(/\d+/)[0]});
+if(!calm){
+  nums.forEach(el=>{if(el.dataset.to)setNum(el,0)});
+  const cio=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;cio.unobserve(e.target);
+    const el=e.target,to=+el.dataset.to,t0=performance.now(),d=1100;
+    (function step(now){const k=Math.min(1,(now-t0)/d),ease=1-Math.pow(1-k,3);setNum(el,Math.round(to*ease));if(k<1)requestAnimationFrame(step)})(t0);
+  }),{threshold:.6});
+  nums.forEach(el=>{if(el.dataset.to)cio.observe(el)});
+}
+
+if(!fine)return;
+
+// spotlight following the cursor on cards
+function bindGlow(el){el.classList.add('glow');el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect();el.style.setProperty('--mx',(e.clientX-r.left)+'px');el.style.setProperty('--my',(e.clientY-r.top)+'px')})}
+document.querySelectorAll('.plan,.inc,.feature,.teaser,.step,.work,.cta-card').forEach(bindGlow);
+
+if(calm)return;
+
+// magnetic buttons
+document.querySelectorAll('.btn-primary,.btn-hero,.btn-dark').forEach(b=>{
+  b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);b.style.transform=`translate(${dx*.18}px,${dy*.3}px)`});
+  b.addEventListener('pointerleave',()=>{b.style.transform=''});
+});
+
+// gentle 3D tilt on work cards (stops while the cursor is inside the live preview)
+document.querySelectorAll('.work').forEach(c=>{
+  c.classList.add('tilt');
+  const reset=()=>{c.style.transform=''};
+  c.addEventListener('pointermove',e=>{if(e.target.closest('.work-shot'))return reset();const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(1200px) translateY(-4px) rotateX(${(-y*4).toFixed(2)}deg) rotateY(${(x*5).toFixed(2)}deg)`});
+  c.addEventListener('pointerleave',reset);
+  const shot=c.querySelector('.work-shot');if(shot)shot.addEventListener('pointerenter',reset);
+});
+})();
