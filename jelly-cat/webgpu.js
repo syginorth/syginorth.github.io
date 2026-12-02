@@ -115,7 +115,7 @@ fn solveParticles(@builtin(global_invocation_id) id: vec3u) {
     if (dl < P.friction * pen * 1.5) { x.x = pv.x; x.z = pv.z; }
     else if (dl > 0.0) { let f = min(1.0, P.friction * pen / dl); x.x -= dxz.x * f; x.z -= dxz.y * f; }
   }
-  x = clamp(x, vec3f(-3.5, 0.0, -1.6), vec3f(3.5, 4.0, 3.5));
+  x = clamp(x, vec3f(-6.0, 0.0, -6.0), vec3f(6.0, 6.0, 6.0));
   pos[i] = vec4f(x, 0.0);
 }
 `;
@@ -283,8 +283,8 @@ fn transmitTint() -> vec3f { return exp(-F.absorb.rgb * F.absorb.w * 0.22); }
     let base = vec3f(0.95, 0.935, 0.915);
     let amb = vec3f(0.5, 0.51, 0.55) * (0.55 + 0.45 * ao) * ao;
     col = base * (amb + lightCol * ndl * 1.05 * mix(1.0, ao, 0.4));
-    col *= mix(1.0, 0.8, smoothstep(0.3, 5.0, i.wp.y));
-    col *= 1.0 - 0.3 * smoothstep(2.5, 9.0, length(i.wp.xz - vec2f(0.0, 0.6)));
+    col *= mix(1.0, 0.82, smoothstep(0.3, 6.0, i.wp.y));
+    col *= 1.0 - 0.22 * smoothstep(3.0, 13.0, length(i.wp.xz));
   } else if (i.mat < 1.5) {
     // inner jelly core
     let wrap = max((dot(N, L) + 0.6) / 1.6, 0.0);

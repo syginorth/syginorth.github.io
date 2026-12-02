@@ -137,7 +137,7 @@ export class CpuSim {
           if (dl < p.friction * pen * 1.5) { X = prev[i3]; Z = prev[i3 + 2]; }
           else if (dl > 0) { const f = Math.min(1, (p.friction * pen) / dl); X -= dx * f; Z -= dz * f; }
         }
-        X = Math.max(-3.5, Math.min(3.5, X)); Z = Math.max(-1.6, Math.min(3.5, Z)); Y = Math.min(Y, 4);
+        X = Math.max(-6, Math.min(6, X)); Z = Math.max(-6, Math.min(6, Z)); Y = Math.min(Y, 6);
         x[i3] = X; x[i3 + 1] = Y; x[i3 + 2] = Z;
       }
     }
