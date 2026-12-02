@@ -59,6 +59,10 @@
   body.ready #hint.gone { opacity: 0; }
   #hint kbd { font: 500 11px "Inter Tight", sans-serif; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; background: rgba(255,255,255,0.6); }
 
+  .pop { position: fixed; z-index: 5; pointer-events: none; font: italic 34px "Instrument Serif", serif; color: var(--ink); transform: translate(-50%, -50%); animation: pop 1.2s cubic-bezier(.2,.9,.3,1.2) forwards; text-shadow: 0 2px 12px rgba(255,255,255,0.8); white-space: nowrap; }
+  @keyframes pop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.4) rotate(0); } 18% { opacity: 1; transform: translate(-50%, -120%) scale(1.15) rotate(var(--rot)); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -260%) scale(1) rotate(var(--rot)); } }
+  .ring { position: fixed; z-index: 4; pointer-events: none; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid var(--accent); animation: ring 0.7s ease-out forwards; }
+  @keyframes ring { from { opacity: 0.9; transform: scale(0.3); } to { opacity: 0; transform: scale(4); } }
   .lite-note { display: none; }
   body.lite .lite-note { display: block; font-size: 12px; color: var(--mute); max-width: 300px; }
 
@@ -89,12 +93,12 @@
   <p class="lede">A cat cast in two layers of jelly, lying on a studio sweep. Grab it, twist it, drop it. It always wobbles back.</p>
 </header>
 
-<div id="hint">Drag the cat to squish it.<br>Hold and scroll (or <kbd>Q</kbd>/<kbd>E</kbd>) to twist.<br>Drag the floor to look around.</div>
+<div id="hint">Drag the cat to squish it. Tap it to boop.<br>Hold and scroll (or <kbd>Q</kbd>/<kbd>E</kbd>) to twist.<br>Drag the floor to look around.</div>
 
 <div class="panel">
   <div class="row"><span class="label">Flavour</span><div class="row" id="flavors"></div></div>
   <div class="row"><span class="label">Wobble</span><span class="scale">firm</span><input id="wobble" type="range" min="0" max="100" value="45"><span class="scale">very</span></div>
-  <div class="row"><span class="label">Do</span><button id="b-drop" class="primary">Drop it</button><button id="b-boop">Boop the head</button><button id="b-reset">Reset</button></div>
+  <div class="row"><span class="label">Do</span><button id="b-drop" class="primary">Drop it</button><button id="b-boop">Boop!</button><button id="b-reset">Reset</button></div>
   <div class="lite-note">Your browser doesn’t have WebGPU, so this is the lite version: same physics on the CPU, simpler glass.</div>
 </div>
 

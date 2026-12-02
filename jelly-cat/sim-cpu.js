@@ -29,7 +29,8 @@ export class CpuSim {
           const im = p.impulse;
           const dx = x[i3] - im[0], dy = x[i3 + 1] - im[1], dz = x[i3 + 2] - im[2];
           const w = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy + dz * dz) / im[3]);
-          vx += im[4] * w; vy += im[5] * w; vz += im[6] * w;
+          const wx = im[7] || 0, wy = im[8] || 0, wz = im[9] || 0;
+          vx += (im[4] + wy * dz - wz * dy) * w; vy += (im[5] + wz * dx - wx * dz) * w; vz += (im[6] + wx * dy - wy * dx) * w;
         }
         vy -= p.gravity * dt;
         const sp = Math.hypot(vx, vy, vz);

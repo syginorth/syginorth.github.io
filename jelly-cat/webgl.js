@@ -57,9 +57,18 @@ void main(){
     col = uCore.rgb*(0.35+1.0*wrap) + vec3(0.25)*spec(N,V,L,40.0);
   } else if (vMat < 2.5) {
     float fr = 0.04 + 0.96*pow(1.0-max(dot(N,V),0.0),5.0);
-    col = vec3(0.02) + env(reflect(-V,N))*mix(0.08,1.0,fr) + vec3(2.0)*spec(N,V,L,300.0);
+    vec3 iris = mix(vec3(0.18,0.42,0.04), vec3(0.85,0.78,0.12), smoothstep(-0.3,0.6,dot(N,L)));
+    col = iris*(0.3+0.8*max((dot(N,L)+0.4)/1.4,0.0)) + env(reflect(-V,N))*mix(0.05,1.0,fr) + vec3(2.0)*spec(N,V,L,300.0);
+  } else if (vMat < 3.5) {
+    col = vec3(1.0,0.42,0.55)*(0.35+0.8*max((dot(N,L)+0.5)/1.5,0.0));
+  } else if (vMat < 4.5) {
+    float fr = 0.04 + 0.96*pow(1.0-max(dot(N,V),0.0),5.0);
+    col = vec3(0.01) + env(reflect(-V,N))*mix(0.04,0.8,fr) + vec3(2.5)*spec(N,V,L,400.0);
+  } else if (vMat < 5.5) {
+    col = vec3(0.98,0.96,0.92)*(0.6+0.5*max((dot(N,L)+0.7)/1.7,0.0));
   } else {
-    col = vec3(0.95,0.4,0.5)*(0.35+0.8*max((dot(N,L)+0.5)/1.5,0.0));
+    float fr = pow(1.0-max(dot(N,V),0.0),1.5);
+    col = mix(vec3(1.05,1.03,1.0), vec3(2.2), fr) + vec3(0.8)*spec(N,V,L,120.0);
   }
   o = vec4(tone(col), a);
 }`;

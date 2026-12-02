@@ -127,6 +127,8 @@ function run(R, geo) {
   for (let i = 0; i < nP; i++) maxY = Math.max(maxY, rest[i * 3 + 1]);
   const headIdx = nearestRest([0.66, maxY - 0.42, 0]);
   const earIdx = [nearestRest([0.62, maxY, -0.18]), nearestRest([0.62, maxY, 0.18])];
+  const tailIdx = nearestRest([0.2, 0.06, 0.5]);
+  const bodyIdx = nearestRest([-0.05, 0.3, 0]);
 
   const params = {
     dt: 1 / 60, substeps: gpu ? 16 : 8, gravity: 9.8, stiffness: gpu ? 0.42 : 0.4, volCompliance: 0,
@@ -218,7 +220,7 @@ function run(R, geo) {
   };
 
   const pointers = new Map();
-  let orbit = null, pinch = null;
+  let orbit = null, pinch = null, tap = null;
   canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -229,7 +231,9 @@ function run(R, geo) {
       return;
     }
     computeCam();
-    const i = pick(ray(e.clientX, e.clientY));
+    const d = ray(e.clientX, e.clientY);
+    const i = pick(d);
+    tap = { t: performance.now(), x: e.clientX, y: e.clientY, i, d };
     if (i >= 0) startGrab(i);
     else orbit = { x: e.clientX, y: e.clientY };
   });
@@ -259,7 +263,12 @@ function run(R, geo) {
   const up_ = (e) => {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = null;
-    if (pointers.size === 0) { endGrab(); orbit = null; }
+    if (pointers.size === 0) {
+      const wasTap = tap && tap.i >= 0 && performance.now() - tap.t < 250 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8;
+      endGrab(); orbit = null;
+      if (wasTap) boop(tap.i, tap.d);
+      tap = null;
+    }
   };
   canvas.addEventListener('pointerup', up_);
   canvas.addEventListener('pointercancel', up_);
@@ -276,12 +285,60 @@ function run(R, geo) {
   // ---- buttons ----
   let lastPoke = performance.now();
   function poked() { lastPoke = performance.now(); $('#hint').classList.add('gone'); }
-  const impulseAt = (i, v, r) => {
+  const kicks = []; // queued impulses: { at, i, v, r, w }
+  const kick = (delay, i, v, r, w = [0, 0, 0]) => kicks.push({ at: performance.now() + delay, i, v, r, w });
+  const impulseAt = (i, v, r) => kick(0, i, v, r);
+  const fireKicks = (now) => {
+    const k = kicks.findIndex((q) => q.at <= now);
+    if (k < 0) return;
+    const q = kicks.splice(k, 1)[0];
     const P = R.particles;
-    params.impulse = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2], r, v[0], v[1], v[2]];
+    params.impulse = [P[q.i * 3], P[q.i * 3 + 1], P[q.i * 3 + 2], q.r, ...q.v, ...q.w];
+  };
+  // project a particle to screen space for the little "boop!" popups
+  const toScreen = (i) => {
+    const P = R.particles, p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+    const d = sub(p, camPos), z = dot(d, fwd), t = Math.tan(cam.fov / 2);
+    const r = canvas.getBoundingClientRect();
+    return [r.left + (0.5 + (0.5 * dot(d, right)) / (z * t * aspect)) * r.width, r.top + (0.5 - (0.5 * dot(d, up)) / (z * t)) * r.height];
+  };
+  const WORDS = ['boop!', 'boing!', 'mrrp!', 'blep', 'wobble', 'squish!', 'mew!', 'sploink'];
+  let boops = 0;
+  const pop = (i, text) => {
+    const [x, y] = toScreen(i);
+    const el = document.createElement('div');
+    el.className = 'pop';
+    el.textContent = text;
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.style.setProperty('--rot', (Math.random() * 24 - 12).toFixed(1) + 'deg');
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1200);
+    const ring = document.createElement('div');
+    ring.className = 'ring';
+    ring.style.left = x + 'px'; ring.style.top = y + 'px';
+    document.body.appendChild(ring);
+    setTimeout(() => ring.remove(), 700);
+  };
+  // A boop: squash where it was hit, then the whole cat hops, ears flick, tail whips.
+  // Every third boop it does a little spin in the air.
+  let lastBoop = 0;
+  const boop = (i = headIdx, dir = [-0.15, -1, 0]) => {
+    const now = performance.now();
+    if (now - lastBoop < 450) return;
+    lastBoop = now;
+    boops++;
+    const big = boops % 3 === 0;
+    kick(0, i, scl(norm(dir), 5), 0.4);
+    kick(90, bodyIdx, [0, big ? 3.4 : 2.5, 0], 3, big ? [0, (Math.random() < 0.5 ? -1 : 1) * 6.5, 0] : [0, 0, 0]);
+    kick(240, earIdx[0], [0, 0.8, -3.4], 0.14);
+    kick(300, earIdx[1], [0, 0.8, 3.4], 0.14);
+    kick(380, tailIdx, [0.6, 3.2, 0.4], 0.28);
+    if (big) kick(700, headIdx, [0, -2.5, 0], 0.4);
+    pop(i, WORDS[(boops - 1) % WORDS.length]);
+    poked();
   };
   $('#b-drop').onclick = () => { params.shift = 1.1; poked(); };
-  $('#b-boop').onclick = () => { impulseAt(headIdx, [-0.6, -3.2, 0], 0.32); poked(); };
+  $('#b-boop').onclick = () => boop();
   $('#b-reset').onclick = () => { R.reset(); endGrab(); params.shift = 0.6; poked(); };
   const wob = $('#wobble');
   const setWobble = () => { const t = wob.value / 100; params.stiffness = 0.78 * Math.pow(0.25, t); };
@@ -313,6 +370,7 @@ function run(R, geo) {
       grab.twist += tw * 0.05;
       params.grab.quat = twistQuat(grab.twist);
     }
+    if (!params.impulse) fireKicks(now);
     // idle ear twitch
     if (now - lastPoke > 5000 && !grab) {
       lastPoke = now - Math.random() * 2500;
