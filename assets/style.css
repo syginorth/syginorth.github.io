@@ -326,3 +326,4 @@ footer{background:var(--canvas-dark);color:var(--on-dark-mute);padding:80px 0 48
 .plan .meta svg{width:18px;height:18px}
 @media (max-width:1023px){.incs{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:520px){.incs{grid-template-columns:1fr}.inc{padding:22px}}
+.spark-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999}
