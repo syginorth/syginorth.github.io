@@ -44,8 +44,8 @@ void main(){
     float sh = sphShadow(vW, L);
     vec3 lc = mix(tint, vec3(1.0), sh);
     col = vec3(0.95,0.935,0.915) * (vec3(0.5,0.51,0.55)*A + lc*max(dot(N,L),0.0)*1.05);
-    col *= mix(1.0,0.8,smoothstep(0.3,5.0,vW.y));
-    col *= 1.0 - 0.3*smoothstep(2.5,9.0,length(vW.xz-vec2(0.0,0.6)));
+    col *= mix(1.0,0.82,smoothstep(0.3,6.0,vW.y));
+    col *= 1.0 - 0.22*smoothstep(3.0,13.0,length(vW.xz));
   } else if (vMat < 0.5) {
     float fr = 0.03 + 0.97*pow(1.0-max(dot(N,V),0.0),5.0);
     float wrap = max((dot(N,L)+0.5)/1.5,0.0);

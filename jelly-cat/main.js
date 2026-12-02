@@ -39,23 +39,34 @@ const norm = (a) => scl(a, 1 / (Math.hypot(a[0], a[1], a[2]) || 1));
 
 // ---------- studio sweep ----------
 function buildSweep() {
-  const prof = []; // [z, y, nz, ny]
-  prof.push([40, 0, 0, 1]);
-  const z0 = -1.8, R = 2.6, seg = 28;
-  for (let i = 0; i <= seg; i++) {
+  // A seamless photo-studio bowl: flat floor that curves up into a wall all the way around,
+  // so there is no edge to find whichever way you orbit.
+  const prof = [[0, 0, 0, 1], [6, 0, 0, 1], [12, 0, 0, 1]]; // [r, y, nr(outward), ny]
+  const r0 = 12, R = 4, seg = 24;
+  for (let i = 1; i <= seg; i++) {
     const a = (i / seg) * (Math.PI / 2);
-    prof.push([z0 - R * Math.sin(a), R - R * Math.cos(a), Math.sin(a), Math.cos(a)]);
+    prof.push([r0 + R * Math.sin(a), R - R * Math.cos(a), -Math.sin(a), Math.cos(a)]);
   }
-  prof.push([z0 - R, 40, 1, 0]);
-  const xs = [-60, -14, -4, 0, 4, 14, 60];
+  prof.push([r0 + R, 60, -1, 0]);
+  const around = 96;
   const pos = [], nrm = [], idx = [];
-  for (const p of prof) for (const x of xs) { pos.push(x, p[1], p[0], 9); nrm.push(0, p[3], p[2], 0); }
-  const W = xs.length;
-  for (let r = 0; r < prof.length - 1; r++)
-    for (let c = 0; c < W - 1; c++) {
-      const a = r * W + c, b = a + W;
-      idx.push(a, a + 1, b, a + 1, b + 1, b);
+  for (const p of prof)
+    for (let j = 0; j <= around; j++) {
+      const t = (j / around) * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t);
+      pos.push(p[0] * c, p[1], p[0] * sn, 9);
+      nrm.push(p[2] * c, p[3], p[2] * sn, 0);
     }
+  const W = around + 1;
+  for (let r = 0; r < prof.length - 1; r++)
+    for (let c = 0; c < around; c++) {
+      const a = r * W + c, b = a + W;
+      idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  // make sure triangles face inward/up (check one floor triangle)
+  const P = (k) => [pos[k * 4], pos[k * 4 + 1], pos[k * 4 + 2]];
+  const [A, B, C] = [P(idx[W * 3]), P(idx[W * 3 + 1]), P(idx[W * 3 + 2])];
+  const ny = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]);
+  if (ny < 0) for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
   return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), index: new Uint32Array(idx) };
 }
 
@@ -157,7 +168,7 @@ function run(R, geo) {
   const computeCam = () => {
     aspect = canvas.width / canvas.height;
     const narrow = aspect < 1;
-    const d = cam.dist * (narrow ? Math.min(2.1, 1.05 / aspect) : 1);
+    const d = Math.min(13, cam.dist * (narrow ? Math.min(2.1, 1.05 / aspect) : 1));
     const tgt = narrow ? [cam.target[0], cam.target[1] - 0.28, cam.target[2]] : cam.target;
     camTarget = tgt;
     camPos = add(tgt, [d * Math.cos(cam.pitch) * Math.sin(cam.yaw), d * Math.sin(cam.pitch), d * Math.cos(cam.pitch) * Math.cos(cam.yaw)]);
